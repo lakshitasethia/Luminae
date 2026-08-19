@@ -22,7 +22,11 @@ out vec4 fragColor;
 #define MAX_BOUNCE_LIMIT 16
 #define RR_START_BOUNCE  3
 
-const int NUM_SPHERES = 4;
+// Shader-side capacity, not the live count. uNumSpheres says how many slots are
+// actually populated; the loops break there. Keep in sync with MAX_SPHERES in
+// scene.js. At this size a uniform struct array is still far cheaper than a
+// texture-backed scene buffer -- no fetch latency, no packing/unpacking.
+const int MAX_SPHERES = 12;
 const int NUM_PLANES  = 5;
 
 // ---------------------------------------------------------------- types
@@ -78,12 +82,19 @@ uniform vec3  uSkyColor;
 uniform int   uLightIndex;   // index of the emissive sphere in uSpheres
 uniform bool  uUseNEE;
 
+// Floor on the accumulation blend weight. 0.0 gives the true running mean.
+// Anything above turns the buffer into an exponential moving average, which is
+// what the animated-light mode wants: it must keep re-converging on a scene
+// that is still changing, and a true mean cannot do that. See main().
+uniform float uMinBlend;
+
 uniform float uLensRadius;   // 0.0 disables depth of field
 uniform float uFocusDist;
 
 uniform sampler2D uAccum;
 
-uniform Sphere uSpheres[NUM_SPHERES];
+uniform int    uNumSpheres;  // live slots in uSpheres; the rest are inert
+uniform Sphere uSpheres[MAX_SPHERES];
 uniform Plane  uPlanes[NUM_PLANES];
 
 // ---------------------------------------------------------------- rng
@@ -200,7 +211,8 @@ bool intersectScene(Ray r, out Hit best) {
     float tMax  = T_MAX;
     Hit   tmp;
 
-    for (int i = 0; i < NUM_SPHERES; ++i) {
+    for (int i = 0; i < MAX_SPHERES; ++i) {
+        if (i >= uNumSpheres) break;
         if (hitSphere(r, uSpheres[i], T_MIN, tMax, tmp)) {
             found = true;
             tMax  = tmp.t;
@@ -420,8 +432,15 @@ void main() {
     // Running average, not an exponential moving average: an EMA would plateau
     // at a noise floor instead of converging. At uFrame == 0 the weight is 1.0,
     // which doubles as the accumulation reset.
+    //
+    // uMinBlend puts a floor under that weight, deliberately converting this to
+    // an EMA while the light is animating. It is applied here rather than by
+    // pinning uFrame, because uFrame also seeds the RNG above: holding it fixed
+    // would redraw the identical sample every frame and the grain would freeze
+    // in place instead of averaging away.
     vec3 prev = texture(uAccum, vUv).rgb;
-    vec3 blended = mix(prev, curr, 1.0 / (float(uFrame) + 1.0));
+    float w = max(1.0 / (float(uFrame) + 1.0), uMinBlend);
+    vec3 blended = mix(prev, curr, w);
 
     fragColor = vec4(blended, 1.0);
 }

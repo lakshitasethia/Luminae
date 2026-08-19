@@ -80,13 +80,112 @@
     cursor: pointer;
   }
   #panel button:hover, #panel select:hover { background: rgba(255,255,255,.13); }
+
+  #panel .wide { margin: 6px 0; }
+  #panel .note { margin: 4px 0 2px; font-size: 11px; color: #7d7d7d; }
+
+  #panel .presets {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 2px 0 4px;
+  }
+
+  /* --- before/after wipe ------------------------------------------------ */
+  /* The overlay never takes pointer events; if it did it would swallow every
+     orbit drag. Only the handle is interactive. */
+  #compare {
+    position: fixed;
+    inset: 0;
+    display: none;
+    pointer-events: none;
+    z-index: 5;
+  }
+  #compare.active { display: block; }
+
+  #compare canvas {
+    position: absolute;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  #compare-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 40px;
+    margin-left: -20px;
+    cursor: ew-resize;
+    pointer-events: auto;
+    touch-action: none;          /* or a touch drag scrolls the page instead */
+  }
+  #compare-handle::before {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0; left: 50%;
+    width: 2px;
+    margin-left: -1px;
+    background: rgba(255,255,255,.85);
+    box-shadow: 0 0 8px rgba(0,0,0,.6);
+  }
+  #compare-handle::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 34px; height: 34px;
+    margin: -17px 0 0 -17px;
+    border: 2px solid rgba(255,255,255,.85);
+    border-radius: 50%;
+    background: rgba(0,0,0,.35);
+    backdrop-filter: blur(2px);
+  }
+
+  #compare-labels {
+    position: fixed;
+    top: 12px; left: 0; right: 0;
+    display: none;
+    justify-content: space-between;
+    /* Right inset clears the `controls` button, which shares this corner. */
+    padding: 0 92px 0 16px;
+    font: 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: #d8d8d8;
+    text-shadow: 0 1px 4px #000;
+    pointer-events: none;
+    z-index: 6;
+  }
+  #compare.active ~ #compare-labels { display: flex; }
+
+  /* --- toast ------------------------------------------------------------ */
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translate(-50%, 8px);
+    padding: 8px 14px;
+    font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #f0f0f0;
+    background: rgba(20,20,20,.92);
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 6px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+    z-index: 10;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
 </style>
 </head>
 <body>
   <canvas id="view"></canvas>
+  <div id="compare"><div id="compare-handle"></div></div>
+  <div id="compare-labels"><span>4 samples</span><span>converged</span></div>
   <div id="hud">initialising…</div>
   <button id="toggle">controls</button>
   <div id="panel"></div>
+  <div id="toast"></div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

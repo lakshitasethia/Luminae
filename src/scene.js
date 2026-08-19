@@ -52,6 +52,19 @@ export const LIGHT_INDEX = 3;
 // Indices of the three "showcase" spheres whose materials the UI can cycle.
 export const SHOWCASE_INDICES = [0, 1, 2];
 
+// The three showcase spheres plus the light. User-placed spheres append after
+// these, which is what keeps LIGHT_INDEX valid as the scene grows -- the shader
+// samples the light by index for NEE, so that slot cannot be allowed to move.
+export const BASE_SPHERE_COUNT = 4;
+
+// Shader-side capacity. The uniform array is always sent at this full length:
+// three.js sizes a uniform struct array from the JS array it is handed, so a
+// short array would leave whatever was in the trailing slots last upload.
+// Inactive slots are inert (radius 0) and the shader breaks before reaching
+// them anyway, but a degenerate sphere is the safer thing to leave behind.
+export const MAX_SPHERES = 12;
+export const MAX_EXTRA_SPHERES = MAX_SPHERES - BASE_SPHERE_COUNT;
+
 export function createScene() {
   const spheres = [
     // Glass — shows refraction, the inverted lens image, TIR, and a caustic.
@@ -102,7 +115,50 @@ export function createScene() {
             bmin: V(halfW, floor, back),      bmax: V(halfW, ceiling, front),   albedo: GREEN }),
   ];
 
-  return { spheres, planes };
+  // Pad to full capacity with inert slots.
+  while (spheres.length < MAX_SPHERES) {
+    spheres.push(sphere({
+      center: new THREE.Vector3(0, -1000, 0),
+      radius: 0,
+      albedo: BLACK,
+    }));
+  }
+
+  return {
+    spheres,
+    planes,
+    // User-placed spheres, in the order they occupy slots BASE_SPHERE_COUNT+.
+    // Kept as its own list so serialisation and the object cap do not have to
+    // re-derive which slots are "real".
+    extraSpheres: [],
+    get count() { return BASE_SPHERE_COUNT + this.extraSpheres.length; },
+  };
+}
+
+// Claim the next free slot. Returns the sphere, or null when at capacity.
+export function addSphere(scene, center, radius, type) {
+  if (scene.extraSpheres.length >= MAX_EXTRA_SPHERES) return null;
+
+  const preset = MATERIAL_PRESETS.find((p) => p.type === type) || MATERIAL_PRESETS[0];
+  const slot = scene.spheres[BASE_SPHERE_COUNT + scene.extraSpheres.length];
+
+  slot.center.copy(center);
+  slot.radius = radius;
+  slot.type = preset.type;
+  slot.albedo.copy(preset.albedo);
+  slot.emission.set(0, 0, 0);
+  slot.ior = preset.ior;
+
+  scene.extraSpheres.push(slot);
+  return slot;
+}
+
+export function clearExtraSpheres(scene) {
+  for (const s of scene.extraSpheres) {
+    s.radius = 0;
+    s.center.set(0, -1000, 0);
+  }
+  scene.extraSpheres.length = 0;
 }
 
 // Presets the UI cycles through when you click a sphere's material button.
