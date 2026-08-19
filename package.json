@@ -1,7 +1,8 @@
 {
   "name": "luminae",
   "version": "0.1.0",
-  "private": true,
+  "description": "A real-time progressive path tracer running entirely in a WebGL2 fragment shader.",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

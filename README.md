@@ -1,5 +1,9 @@
 # Luminae
 
+![Luminae: the same frame at 4 samples and fully converged](docs/noise-vs-converged.jpg)
+
+<p align="center"><em>The same frame, split down the middle: 4 samples on the left, converged on the right.</em></p>
+
 A real-time progressive **path tracer** that runs entirely inside a single WebGL2
 fragment shader. Three.js supplies only the scaffolding — canvas, camera, orbit
 controls, render loop, ping-pong framebuffers. Every intersection test and every
@@ -194,6 +198,7 @@ grain would freeze in place instead of averaging away.
 
 ```
 index.html            canvas, panel, wipe overlay, toast
+public/favicon.svg    served verbatim at /favicon.svg
 src/main.js           renderer setup, ping-pong loop, uniforms, picking, orbit
 src/scene.js          Cornell box definition → uniform arrays, sphere slots
 src/controls.js       UI wiring + widget sync
@@ -262,3 +267,7 @@ before concluding anything.
 ## Stack
 
 Three.js `^0.180` · Vite `^6` · WebGL2 / GLSL ES 3.00
+
+## License
+
+MIT — see [LICENSE](LICENSE).
